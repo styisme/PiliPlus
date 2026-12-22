@@ -57,7 +57,13 @@ abstract final class CreatorHttp {
       if (code == 0 || code == null) {
         final d = data['data'];
         if (d is Map) return Map<String, dynamic>.from(d);
-        if (d == null) return <String, dynamic>{};
+        if (d == null) {
+          final msg = data['message'];
+          if (msg is String && msg.isNotEmpty) {
+            throw CreatorException(msg, code: code is int ? code : null);
+          }
+          return <String, dynamic>{};
+        }
         throw CreatorException('返回数据格式异常');
       }
       throw CreatorException(
@@ -91,6 +97,34 @@ abstract final class CreatorHttp {
       options: Options(headers: _headers),
     );
     return _unwrap(res);
+  }
+
+  /// 返回顶层为数组的 member 域只读接口（如 30 天趋势 `x/web/data/pandect`）。
+  static Future<List<dynamic>> getMemberList(
+    String path, [
+    Map<String, dynamic>? params,
+  ]) async {
+    final res = await Request().get(
+      '$member/$path',
+      queryParameters: _clean(params),
+      options: Options(headers: _headers),
+    );
+    final data = res.data;
+    if (data is Map) {
+      final code = data['code'];
+      if (code == 0 || code == null) {
+        final d = data['data'];
+        if (d is List) return List<dynamic>.from(d);
+        if (d == null) return <dynamic>[];
+        throw CreatorException('返回数据格式异常');
+      }
+      throw CreatorException(
+        '${data['message'] ?? '接口错误'}',
+        code: code is int ? code : null,
+      );
+    }
+    if (data is List) return data;
+    throw CreatorException('响应格式异常');
   }
 
   /// 电磁力等级 / 分数 / 信用分（studio 域）。
@@ -281,7 +315,7 @@ abstract final class CreatorHttp {
   /// - 结束上传只认 POST，PUT 会 InvalidArgument；
   /// - 分片可能没有 ETag 头，退化为分片 MD5；
   /// - `videos[].filename` 必须是上传 key 去掉目录和 `.mp4` 的纯 key。
-  Future<Map<String, dynamic>> uploadArchive({
+  static Future<Map<String, dynamic>> uploadArchive({
     required File file,
     required String title,
     required int tid,
@@ -345,8 +379,9 @@ abstract final class CreatorHttp {
         'partsize': chunkSize,
         'biz_id': bizId,
       },
-      options: Options(headers: {..._headers, ...uposHeaders}),
+      options: Options(headers: uposHeaders),
     );
+    // 2) 上传元数据，拿 upload_id（UPOS 只认 X-Upos-Auth，不带 member 域 Referer/Origin）
     final meta = _asMap(metaRes.data);
     final uploadId = meta['upload_id']?.toString();
     if (uploadId == null || uploadId.isEmpty) {
@@ -405,7 +440,6 @@ abstract final class CreatorHttp {
       data: {'parts': parts},
       options: Options(
         headers: {
-          ..._headers,
           ...uposHeaders,
           Headers.contentTypeHeader: Headers.jsonContentType,
         },
