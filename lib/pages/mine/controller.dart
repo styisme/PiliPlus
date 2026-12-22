@@ -83,7 +83,7 @@ class MineController extends GetxController with AccountMixin {
     (
       icon: MdiIcons.chartLine,
       title: '创作中心',
-      onTap: () => openCreatorCenter(),
+      onTap: openCreatorCenter,
     ),
   ];
 

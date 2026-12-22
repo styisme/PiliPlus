@@ -339,8 +339,7 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
   }
 
   Future<void> _showUploadVideo() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.video);
-    final files = result?.files ?? const [];
+    final files = await FilePicker.pickFiles(type: FileType.video);
     final path = files.isEmpty ? null : files.first.path;
     if (path == null) return;
     final title = await _prompt('视频标题', '标题');
@@ -357,13 +356,20 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
 
   /// 二次确认后调用写操作；取消或未确认时不发请求。
   Future<void> _runGuarded(Future<bool> Function() action, String label) async {
-    final ok = await Get.dialog<bool>(
-      AlertDialog(
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
         title: const Text('确认执行写操作'),
         content: Text('即将对账号执行：$label。\n该操作不可撤销，确认继续？'),
         actions: [
-          TextButton(onPressed: () => Get.back(result: false), child: const Text('取消')),
-          FilledButton(onPressed: () => Get.back(result: true), child: const Text('确认')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('确认'),
+          ),
         ],
       ),
     );
@@ -380,8 +386,9 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     String? initial,
   }) {
     final ctrl = TextEditingController(text: initial);
-    return Get.dialog<String>(
-      AlertDialog(
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
         title: Text(title),
         content: TextField(
           controller: ctrl,
@@ -389,9 +396,12 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
           maxLines: label.contains('简介') ? 3 : 1,
         ),
         actions: [
-          TextButton(onPressed: () => Get.back(), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('取消'),
+          ),
           FilledButton(
-            onPressed: () => Get.back(result: ctrl.text.trim()),
+            onPressed: () => Navigator.of(context).pop(ctrl.text.trim()),
             child: const Text('确定'),
           ),
         ],

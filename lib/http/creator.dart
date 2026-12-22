@@ -142,7 +142,7 @@ abstract final class CreatorHttp {
     required String title,
     String? desc,
     String? cover,
-  }) async {
+  }) {
     _ensureWriteAllowed();
     return postMemberForm(
       'x2/creative/web/season/add',
@@ -159,7 +159,7 @@ abstract final class CreatorHttp {
     String? title,
     String? desc,
     String? cover,
-  }) async {
+  }) {
     _ensureWriteAllowed();
     return postMemberJson(
       'x2/creative/web/season/edit',
@@ -175,7 +175,7 @@ abstract final class CreatorHttp {
     );
   }
 
-  static Future<Map<String, dynamic>> seasonDel({required int seasonId}) async {
+  static Future<Map<String, dynamic>> seasonDel({required int seasonId}) {
     _ensureWriteAllowed();
     return postMemberForm(
       'x2/creative/web/season/del',
@@ -187,7 +187,7 @@ abstract final class CreatorHttp {
     required int sectionId,
     required int seasonId,
     required String title,
-  }) async {
+  }) {
     _ensureWriteAllowed();
     return postMemberJson(
       'x2/creative/web/season/section/edit',
@@ -208,7 +208,7 @@ abstract final class CreatorHttp {
     required int aid,
     required int cid,
     required String title,
-  }) async {
+  }) {
     _ensureWriteAllowed();
     return postMemberJson(
       'x2/creative/web/season/section/episodes/add',
@@ -232,7 +232,7 @@ abstract final class CreatorHttp {
     int? seasonId,
     int? sectionId,
     String? title,
-  }) async {
+  }) {
     _ensureWriteAllowed();
     return postMemberJson(
       'x2/creative/web/season/switch',
@@ -249,7 +249,7 @@ abstract final class CreatorHttp {
 
   static Future<Map<String, dynamic>> deleteDynamic({
     required String dynId,
-  }) async {
+  }) {
     _ensureWriteAllowed();
     return postAbsoluteJson(
       'https://api.bilibili.com/x/dynamic/feed/operate/remove',
@@ -257,7 +257,7 @@ abstract final class CreatorHttp {
     );
   }
 
-  static Future<Map<String, dynamic>> deleteArticle({required int cvid}) async {
+  static Future<Map<String, dynamic>> deleteArticle({required int cvid}) {
     _ensureWriteAllowed();
     return postMemberForm(
       'x/web/article/delete',
@@ -396,9 +396,8 @@ abstract final class CreatorHttp {
       final start = i * chunkSize;
       final end = (start + chunkSize > size) ? size : start + chunkSize;
       final blob = bytes.sublist(start, end);
-      final r = await Request().request(
+      final r = await Request.dio.request(
         base,
-        method: 'PUT',
         queryParameters: {
           'partNumber': i + 1,
           'uploadId': uploadId,
@@ -411,6 +410,7 @@ abstract final class CreatorHttp {
         },
         data: blob,
         options: Options(
+          method: 'PUT',
           headers: {
             ...uposHeaders,
             Headers.contentTypeHeader: 'application/octet-stream',
