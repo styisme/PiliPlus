@@ -1,13 +1,16 @@
-import 'dart:convert';
-
+import 'package:PiliPlus/common/style.dart';
+import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/pages/creator_center/controller.dart';
+import 'package:PiliPlus/utils/date_utils.dart';
+import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
+import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 
-/// 创作中心页面：概览、趋势、稿件、合集、画像、收益、电磁力，以及受二次确认保护的写操作。
+/// 创作中心：按 PiliPlus 现有卡片风格分组展示，稿件 / 合集 / 数据 / 写操作分 Tab 管理。
 class CreatorCenterPage extends StatefulWidget {
   const CreatorCenterPage({super.key});
 
@@ -20,22 +23,15 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     CreatorCenterController.new,
   );
 
-  // 概览指标：展示名、总量字段、增量字段（增量可能为 null 或字符串）。
-  static const _cells = <(String, String, String?)>[
-    ('播放', 'total_click', 'incr_click'),
-    ('新增粉丝', 'total_fans', 'incr_fans'),
-    ('获赞', 'total_like', 'inc_like'),
-    ('收藏', 'total_fav', 'inc_fav'),
-    ('投币', 'total_coin', 'inc_coin'),
-    ('评论', 'total_reply', 'incr_reply'),
-    ('弹幕', 'total_dm', 'incr_dm'),
-    ('分享', 'total_share', 'inc_share'),
-    ('充电', 'total_elec', 'inc_elec'),
+  static const _metrics = <(String, String, String?, IconData)>[
+    ('播放', 'total_click', 'incr_click', Icons.play_arrow_rounded),
+    ('新增粉丝', 'total_fans', 'incr_fans', Icons.person_add_alt_1),
+    ('获赞', 'total_like', 'inc_like', Icons.thumb_up_alt_outlined),
+    ('收藏', 'total_fav', 'inc_fav', Icons.star_border_rounded),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
         title: const Text('创作中心'),
@@ -47,118 +43,155 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
           ),
         ],
       ),
-      body: Obx(
-        () {
-          if (controller.loading.value) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (controller.errorMsg.value.isNotEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(controller.errorMsg.value),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: controller.queryAll,
-                    child: const Text('重试'),
-                  ),
-                ],
-              ),
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: controller.queryAll,
-            child: ListView(
-              padding: const EdgeInsets.all(12),
+      body: Obx(() {
+        if (controller.loading.value) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (controller.errorMsg.value.isNotEmpty) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                _overviewCard(theme),
-                _trendCard(theme),
-                _rawCard(theme, '观众分布', controller.dist.value),
-                _archivesCard(theme),
-                _seasonsCard(theme),
-                _rawCard(
-                  theme,
-                  '粉丝画像',
-                  controller.portrayal.value,
+                Text(controller.errorMsg.value),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: controller.queryAll,
+                  child: const Text('重试'),
                 ),
-                _rawCard(theme, '收益概览', controller.earnings.value),
-                _rawCard(theme, '电磁力', controller.rating.value),
-                _writeSection(theme),
               ],
             ),
           );
-        },
+        }
+        return DefaultTabController(
+          length: 5,
+          child: Column(
+            children: [
+              TabBar(
+                labelColor: Theme.of(context).colorScheme.primary,
+                tabs: const [
+                  Tab(text: '概览'),
+                  Tab(text: '稿件'),
+                  Tab(text: '合集'),
+                  Tab(text: '数据'),
+                  Tab(text: '管理'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _overviewTab(),
+                    _archivesTab(),
+                    _seasonsTab(),
+                    _analyticsTab(),
+                    _manageTab(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  // ------------------------------------------------------------- 概览
+
+  Widget _overviewTab() {
+    final data = controller.overview.value ?? const <String, dynamic>{};
+    return RefreshIndicator(
+      onRefresh: controller.queryAll,
+      child: ListView(
+        padding: const EdgeInsets.all(Style.safeSpace),
+        children: [_metricsCard(data), _trendCard()],
       ),
     );
   }
 
-  // ------------------------------------------------------------- 只读卡片
-
-  Widget _overviewCard(ThemeData theme) {
-    final data = controller.overview.value ?? const {};
+  Widget _metricsCard(Map<String, dynamic> data) {
     return _card(
-      theme,
-      title: '数据概览',
+      title: '核心数据',
       child: GridView.count(
-        crossAxisCount: 3,
+        crossAxisCount: 2,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 2.2,
-        children: _cells.map((c) {
-          final total = data[c.$2] ?? '—';
-          final inc = c.$3 == null ? null : data[c.$3];
-          return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('$total', style: theme.textTheme.titleMedium),
-              const SizedBox(height: 2),
-              Text(
-                inc == null || '$inc' == 'null'
-                    ? c.$1
-                    : '${c.$1}（+$inc）',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
+        childAspectRatio: 2.35,
+        mainAxisSpacing: Style.cardSpace,
+        crossAxisSpacing: Style.cardSpace,
+        children: _metrics.map((m) {
+          final total = _fmt(data[m.$2]);
+          final inc = m.$3 == null ? null : _fmt(data[m.$3]);
+          return Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Theme.of(
+                context,
+              ).colorScheme.onInverseSurface.withValues(alpha: 0.08),
+              borderRadius: Style.mdRadius,
+            ),
+            child: Row(
+              spacing: 10,
+              children: [
+                Icon(m.$4, color: Theme.of(context).colorScheme.secondary),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(total, style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        m.$1,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                      ),
+                      if (inc != null && inc != '—')
+                        Text(
+                          '较昨日 +$inc',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.secondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         }).toList(),
       ),
     );
   }
 
-  Widget _trendCard(ThemeData theme) {
+  Widget _trendCard() {
     final list = controller.trendList.value ?? const [];
     if (list.isEmpty) return const SizedBox.shrink();
     final rows = list.reversed.take(14).toList().reversed;
+    final values = list
+        .map((e) => (e is Map ? e['total_inc'] : null))
+        .map((e) => e is num ? e.toDouble() : 0.0)
+        .toList();
+    final max = values.fold<double>(0, (a, b) => a > b ? a : b);
     return _card(
-      theme,
       title: '近 30 天播放趋势',
       child: SizedBox(
         height: 120,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: rows.map((e) {
-            final inc = (e['total_inc'] as num?)?.toDouble() ?? 0;
-            final max = list
-                .map((x) => (x['total_inc'] as num?)?.toDouble() ?? 0)
-                .fold<double>(0, (a, b) => a > b ? a : b);
-            final h = max <= 0 ? 4.0 : 4.0 + 116 * inc / max;
+            final inc = e is Map ? (e['total_inc'] as num?)?.toDouble() ?? 0 : 0.0;
+            final h = max <= 0 ? 4.0 : 4.0 + 108 * inc / max;
             return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text('${e['total_inc'] ?? ''}',
-                        style: theme.textTheme.labelSmall),
-                    Container(
-                      height: h,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+              child: Tooltip(
+                message: '${e is Map ? e['date_key'] ?? '' : ''}：${_fmt(e is Map ? e['total_inc'] : null)}',
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Container(
+                    height: h,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      borderRadius: BorderRadius.circular(4),
                     ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -168,88 +201,433 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     );
   }
 
-  Widget _archivesCard(ThemeData theme) {
-    final data = controller.archives.value;
-    final audits = (data?['arc_audits'] as List?) ?? const [];
-    if (audits.isEmpty) return const SizedBox.shrink();
-    return _card(
-      theme,
-      title: '稿件（${audits.length}）',
-      child: Column(
-        children: audits.map((e) {
-          final arc = e['Archive'] as Map?;
-          final stat = e['stat'] as Map?;
-          return ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            title: Text(arc?['title'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-            subtitle: Text(
-              '播放 ${stat?['view'] ?? '-'} · 弹幕 ${stat?['danmaku'] ?? '-'} · '
-              '评论 ${stat?['reply'] ?? '-'} · 收藏 ${stat?['favorite'] ?? '-'}',
-              style: theme.textTheme.bodySmall,
+  // ------------------------------------------------------------- 稿件
+
+  Widget _archivesTab() {
+    final audits = _list(controller.archives.value?['arc_audits']);
+    if (audits.isEmpty) return _emptyPage('暂无稿件');
+    return ListView(
+      padding: const EdgeInsets.all(Style.safeSpace),
+      children: [
+        _card(
+          title: '稿件（${audits.length}）',
+          child: Column(
+            children: audits.map(_archiveRow).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _archiveRow(dynamic item) {
+    final arc = _map(item is Map ? item['Archive'] : null);
+    final stat = _map(item is Map ? item['stat'] : null);
+    final cover = arc['cover']?.toString();
+    final status =
+        arc['state_desc']?.toString().trim() ??
+        (item is Map ? item['typename']?.toString() : null) ??
+        '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          NetworkImgLayer(src: cover, width: 120, height: 72),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  arc['title']?.toString() ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                    _statChip(Icons.play_arrow_rounded, stat['view']),
+                    _statChip(Icons.subtitles_outlined, stat['danmaku']),
+                    _statChip(Icons.comment_outlined, stat['reply']),
+                    _statChip(Icons.star_border_rounded, stat['favorite']),
+                  ],
+                ),
+                if (status.isNotEmpty || arc['duration'] != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      [
+                        if (status.isNotEmpty) status,
+                        if (arc['duration'] != null)
+                          DurationUtils.formatDuration(arc['duration']),
+                      ].join(' · '),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          );
-        }).toList(),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _seasonsCard(ThemeData theme) {
-    final data = controller.seasons.value;
-    final list = (data?['seasons'] as List?) ?? const [];
-    if (list.isEmpty) return const SizedBox.shrink();
-    return _card(
-      theme,
-      title: '合集（${list.length}）',
-      child: Column(
-        children: list.map((e) {
-          final season = e['season'] as Map?;
-          final id = season?['season_id'] ?? season?['id'];
-          final sections = e['sections'] as Map?;
-          final epCount = (sections?['sections'] as List?)?.length ??
-              (e['episodes'] as List?)?.length ??
-              0;
-          return ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.playlist_play),
-            title: Text(season?['title'] ?? '未命名合集'),
-            subtitle: Text(
-              '合集 ID：$id · 分 P：$epCount',
-              style: theme.textTheme.bodySmall,
+  Widget _statChip(IconData icon, dynamic value) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
+      children: [
+        Icon(
+          icon,
+          size: 13,
+          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.8),
+        ),
+        Text(
+          _fmt(value),
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.outline,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------- 合集
+
+  Widget _seasonsTab() {
+    final seasons = _list(controller.seasons.value?['seasons']);
+    if (seasons.isEmpty) return _emptyPage('暂无合集');
+    return ListView(
+      padding: const EdgeInsets.all(Style.safeSpace),
+      children: [
+        _card(
+          title: '合集（${seasons.length}）',
+          child: Column(children: seasons.map(_seasonRow).toList()),
+        ),
+      ],
+    );
+  }
+
+  Widget _seasonRow(dynamic item) {
+    final season = _map(item is Map ? item['season'] : null);
+    final stat = _map(item is Map ? item['seasonStat'] : null);
+    final sections = _list(_map(item is Map ? item['sections'] : null)['sections']);
+    final epCount = stat['vt'] ?? sections.length;
+    final id = int.tryParse(
+      '${season['id'] ?? season['season_id'] ?? ''}',
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          NetworkImgLayer(
+            src: season['cover']?.toString(),
+            width: 120,
+            height: 72,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  season['title']?.toString() ?? '未命名合集',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    _statChip(Icons.playlist_play_rounded, epCount),
+                    _statChip(Icons.play_arrow_rounded, stat['view']),
+                  ],
+                ),
+                if ((season['desc']?.toString() ?? '').isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      season['desc'].toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            trailing: IconButton(
+          ),
+          if (id != null && id > 0)
+            IconButton(
               tooltip: '删除合集',
-              icon: const Icon(Icons.delete_outline),
               onPressed: () => _confirmDeleteSeason(id),
+              icon: const Icon(Icons.delete_outline),
             ),
-          );
-        }).toList(),
+        ],
       ),
     );
   }
 
-  Widget _rawCard(ThemeData theme, String title, Map<String, dynamic>? data) {
-    if (data == null) return const SizedBox.shrink();
+  // ------------------------------------------------------------- 数据
+
+  Widget _analyticsTab() {
+    final hasData = [
+      controller.dist.value,
+      controller.portrayal.value,
+      controller.rating.value,
+      controller.earnings.value,
+    ].any((e) => e != null && (e as Map).isNotEmpty);
+    if (!hasData) return _emptyPage('暂无创作数据');
+    return ListView(
+      padding: const EdgeInsets.all(Style.safeSpace),
+      children: [
+        _audienceCard(),
+        _portrayalCard(),
+        _ratingCard(),
+        _earningsCard(),
+      ],
+    );
+  }
+
+  Widget _audienceCard() {
+    final dist = controller.dist.value;
+    if (dist == null || dist.isEmpty) return const SizedBox.shrink();
+    final base = _map(dist['viewer_base']);
+    final fan = _map(base['fan']);
+    final guest = _map(base['not_fan']);
+    final area = _map(dist['viewer_area']);
+    final regionFan = _firstRegion(area['fan']);
+    final regionGuest = _firstRegion(area['not_fan']);
+    final platform = _topPlatform(fan) ?? _topPlatform(guest);
+    final rows = <Widget>[
+      _infoRow('粉丝观众', _genderText(fan)),
+      _infoRow('路人观众', _genderText(guest)),
+      if (regionFan != null) _infoRow('粉丝主要地域', regionFan),
+      if (regionGuest != null) _infoRow('路人主要地域', regionGuest),
+      if (platform != null) _infoRow('主要播放端', platform),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return _card(title: '观众分布', child: Column(children: rows));
+  }
+
+  Widget _portrayalCard() {
+    final p = controller.portrayal.value;
+    if (p == null || p.isEmpty) return const SizedBox.shrink();
+    final gender = _map(p['fans_gender']);
+    final age = _map(p['fans_age']);
+    final activity = _list(p['fans_activity']);
+    const ageLabels = ['18 岁以下', '18-24 岁', '25-34 岁', '35 岁以上'];
+    const ageKeys = ['age_one', 'age_two', 'age_three', 'age_four'];
+    final ageParts = [
+      for (var i = 0; i < ageLabels.length; i++)
+        if (_fmt(age[ageKeys[i]]) != '—')
+          '${ageLabels[i]} ${_fmt(age[ageKeys[i]])}',
+    ];
+    final peak = _peakHour(activity);
+    final rows = <Widget>[
+      _infoRow('性别比例', _genderText(gender)),
+      if (ageParts.isNotEmpty) _infoRow('年龄段', ageParts.join(' · ')),
+      if (peak != null) _infoRow('活跃高峰', '$peak:00'),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return _card(title: '粉丝画像', child: Column(children: rows));
+  }
+
+  Widget _ratingCard() {
+    final r = controller.rating.value;
+    if (r == null || r.isEmpty) return const SizedBox.shrink();
+    final level = _fmt(r['level']);
+    final score = _fmt(r['score']);
+    final credit = _fmt(r['credit']);
+    if (level == '—' && score == '—' && credit == '—') {
+      return _card(
+        title: '电磁力',
+        child: Text(
+          '当前账号暂未开通电磁力',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      );
+    }
+    final update = _formatDate(r['update_date']);
     return _card(
-      theme,
-      title: title,
-      child: Text(
-        const JsonEncoder.withIndent('  ').convert(data),
-        style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+      title: '电磁力',
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _miniStat('等级', level),
+              _miniStat('电磁力', score),
+              _miniStat('信用分', credit),
+            ],
+          ),
+          if (update != '—')
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                '更新时间：$update',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 
-  Widget _card(ThemeData theme, {required String title, required Widget child}) {
+  Widget _earningsCard() {
+    final e = controller.earnings.value;
+    if (e == null || e.isEmpty) return const SizedBox.shrink();
+    const labels = {
+      'today': '今日收益',
+      'today_income': '今日收益',
+      'thirty_days': '近 30 天',
+      'thirty_days_income': '近 30 天',
+      'month': '本月收益',
+      'month_income': '本月收益',
+      'balance': '可用余额',
+      'available': '可用余额',
+      'withdrawable': '可提现金额',
+      'estimate': '预估收益',
+      'income': '收益',
+    };
+    final entries = e.entries
+        .where(
+          (en) =>
+              en.value != null &&
+              en.value is! Map &&
+              en.value is! List &&
+              '${en.value}'.isNotEmpty &&
+              labels.containsKey(en.key),
+        )
+        .map((en) => MapEntry(labels[en.key]!, _fmt(en.value)))
+        .toList();
+    if (entries.isEmpty) {
+      return _card(
+        title: '创作收益',
+        child: Text(
+          '暂无已结算收益数据',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+      );
+    }
+    return _card(
+      title: '创作收益',
+      child: Column(children: entries.map((en) => _infoRow(en.key, en.value)).toList()),
+    );
+  }
+
+  Widget _infoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 88,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStat(String label, String value) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.outline,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------- 管理
+
+  Widget _manageTab() {
+    return ListView(
+      padding: const EdgeInsets.all(Style.safeSpace),
+      children: [
+        _card(
+          title: '写操作',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '以下操作会修改账号内容。点击后仍需在弹窗中二次确认；未确认不会发起请求。',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _showCreateSeason,
+                    icon: const Icon(Icons.add_box_outlined),
+                    label: const Text('新建合集'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _showDeleteDynamic,
+                    icon: const Icon(Icons.motion_photos_off_outlined),
+                    label: const Text('删除动态'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _showDeleteArticle,
+                    icon: const Icon(Icons.article_outlined),
+                    label: const Text('删除专栏'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _showUploadVideo,
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                    label: const Text('上传视频'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------- 基础组件
+
+  Widget _card({required String title, required Widget child}) {
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: Style.cardSpace),
+      shape: const RoundedRectangleBorder(borderRadius: Style.mdRadius),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Text(title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 10),
             child,
           ],
@@ -258,49 +636,93 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     );
   }
 
-  // ------------------------------------------------------------- 写操作区域
-
-  Widget _writeSection(ThemeData theme) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('写操作（需二次确认，仅本地启用单次调用）',
-                style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _showCreateSeason,
-                  icon: const Icon(Icons.add_box_outlined),
-                  label: const Text('新建合集'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _showDeleteDynamic,
-                  icon: const Icon(Icons.motion_photos_off_outlined),
-                  label: const Text('删除动态'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _showDeleteArticle,
-                  icon: const Icon(Icons.article_outlined),
-                  label: const Text('删除专栏'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _showUploadVideo,
-                  icon: const Icon(Icons.cloud_upload_outlined),
-                  label: const Text('上传视频'),
-                ),
-              ],
-            ),
-          ],
-        ),
+  Widget _emptyPage(String text) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.inbox_outlined,
+            size: 42,
+            color: Theme.of(context).colorScheme.outline,
+          ),
+          const SizedBox(height: 12),
+          Text(text, style: Theme.of(context).textTheme.bodyMedium),
+        ],
       ),
     );
   }
+
+  Map<String, dynamic> _map(Object? o) =>
+      o is Map ? Map<String, dynamic>.from(o) : const {};
+
+  List<dynamic> _list(Object? o) => o is List ? List.from(o) : const [];
+
+  String _fmt(Object? v) {
+    if (v == null || '$v' == 'null') return '—';
+    return NumUtils.numFormat(v);
+  }
+
+  String _genderText(Map<String, dynamic> m) {
+    final male = _fmt(m['male']);
+    final female = _fmt(m['female']);
+    if (male == '—' && female == '—') return '—';
+    return '男 $male · 女 $female';
+  }
+
+  String? _firstRegion(Object? o) {
+    final list = _list(o);
+    if (list.isEmpty) return null;
+    final m = _map(list.first);
+    final name = m['name'] ?? m['province'] ?? m['area'];
+    if (name == null) return null;
+    return '$name · ${_fmt(m['count'] ?? m['num'] ?? m['value'])}';
+  }
+
+  String? _topPlatform(Map<String, dynamic> m) {
+    const platforms = {
+      'android': 'Android',
+      'ios': 'iOS',
+      'pc': 'PC',
+      'h5': 'H5',
+      'out': '网页',
+      'other_app': '其他 App',
+    };
+    String? best;
+    num bestValue = 0;
+    m.forEach((key, value) {
+      final n = value is num ? value : num.tryParse('$value') ?? 0;
+      if (n > bestValue) {
+        best = key;
+        bestValue = n;
+      }
+    });
+    if (best == null || bestValue <= 0) return null;
+    return '${platforms[best] ?? best} ${_fmt(bestValue)}';
+  }
+
+  int? _peakHour(List<dynamic> activity) {
+    int? bestHour;
+    num bestValue = 0;
+    for (var i = 0; i < activity.length; i++) {
+      final v = activity[i];
+      final inc = v is Map ? v['total_inc'] : v;
+      final n = inc is num ? inc : num.tryParse('$inc') ?? 0;
+      if (n > bestValue) {
+        bestValue = n;
+        bestHour = i;
+      }
+    }
+    return bestHour;
+  }
+
+  String _formatDate(Object? v) {
+    if (v == null || '$v' == 'null') return '—';
+    if (v is int) return DateFormatUtils.format(v);
+    return '$v';
+  }
+
+  // ------------------------------------------------------------- 写操作
 
   Future<void> _showCreateSeason() async {
     final title = await _prompt('新建合集', '合集标题');
@@ -312,10 +734,9 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     );
   }
 
-  Future<void> _confirmDeleteSeason(dynamic id) async {
-    if (id == null) return;
+  Future<void> _confirmDeleteSeason(int id) async {
     await _runGuarded(
-      () => controller.deleteSeason(int.tryParse('$id') ?? 0),
+      () => controller.deleteSeason(id),
       '合集 ID $id',
     );
   }
@@ -354,7 +775,6 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     );
   }
 
-  /// 二次确认后调用写操作；取消或未确认时不发请求。
   Future<void> _runGuarded(Future<bool> Function() action, String label) async {
     final ok = await showDialog<bool>(
       context: context,

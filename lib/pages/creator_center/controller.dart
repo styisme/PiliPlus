@@ -118,6 +118,14 @@ class CreatorCenterController extends GetxController {
         }),
       );
 
+  Future<void> refreshArchives() => _loadMap(
+        archives,
+        () => CreatorHttp.getMember('x2/creative/web/archives/sp', {
+          'pn': 1,
+          'ps': 20,
+        }),
+      );
+
   Future<bool> _runWrite(
     Future<dynamic> Function() action,
     String okMsg,
@@ -126,7 +134,7 @@ class CreatorCenterController extends GetxController {
     try {
       await action();
       SmartDialog.showToast(okMsg);
-      await refreshSeasons();
+      await Future.wait([refreshSeasons(), refreshArchives()]);
       return true;
     } catch (e) {
       SmartDialog.showToast('$e');
