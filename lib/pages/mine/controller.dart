@@ -296,8 +296,10 @@ class MineController extends GetxController with AccountMixin {
   }
 
   /// 进入创作中心；未登录先提示并跳转登录页。
+  /// 已导入账号但 AccountService 尚未同步时，以本地主账号 Cookie 为准。
   void openCreatorCenter() {
-    if (isLogin) {
+    final loggedIn = isLogin || Accounts.main.isLogin;
+    if (loggedIn) {
       Get.toNamed('/creatorCenter');
     } else {
       SmartDialog.showToast('请先登录');

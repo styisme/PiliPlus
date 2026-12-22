@@ -349,6 +349,13 @@ class MyApp extends StatelessWidget {
         child: child!,
       );
     }
+    // 部分路由/Overlay 子树可能拿不到根 Localizations；这里再包一层，
+    // 保证 AppBar、TabBar 等 Material 组件能解析到 MaterialLocalizations。
+    child = Localizations(
+      locale: const Locale('zh', 'CN'),
+      delegates: GlobalMaterialLocalizations.delegates,
+      child: child,
+    );
     if (PlatformUtils.isDesktop) {
       return BackDetector(
         onBack: _onBack,

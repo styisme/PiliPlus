@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:PiliPlus/http/creator.dart';
 import 'package:PiliPlus/services/account_service.dart';
+import 'package:PiliPlus/utils/accounts.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
@@ -26,7 +27,9 @@ class CreatorCenterController extends GetxController {
   void onInit() {
     super.onInit();
     // 未登录：直接跳回登录界面，不请求创作中心接口。
-    if (!accountService.isLogin.value) {
+    // AccountService 未同步时，仍以本地主账号 Cookie 作为登录态依据。
+    final loggedIn = accountService.isLogin.value || Accounts.main.isLogin;
+    if (!loggedIn) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (Get.currentRoute == '/creatorCenter') Get.back();
         Get.toNamed('/loginPage');
