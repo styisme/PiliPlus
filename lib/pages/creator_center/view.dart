@@ -6,9 +6,9 @@ import 'package:PiliPlus/utils/duration_utils.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 创作中心：按 PiliPlus 现有卡片风格分组展示，稿件 / 合集 / 数据 / 写操作分 Tab 管理。
 class CreatorCenterPage extends StatefulWidget {
@@ -32,65 +32,69 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('创作中心'),
-        actions: [
-          IconButton(
-            tooltip: '刷新',
-            onPressed: controller.queryAll,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: Obx(() {
-        if (controller.loading.value) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (controller.errorMsg.value.isNotEmpty) {
-          return Center(
+    return Localizations(
+      locale: const Locale('zh', 'CN'),
+      delegates: GlobalMaterialLocalizations.delegates,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('创作中心'),
+          actions: [
+            IconButton(
+              tooltip: '刷新',
+              onPressed: controller.queryAll,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: Obx(() {
+          if (controller.loading.value) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (controller.errorMsg.value.isNotEmpty) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(controller.errorMsg.value),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: controller.queryAll,
+                    child: const Text('重试'),
+                  ),
+                ],
+              ),
+            );
+          }
+          return DefaultTabController(
+            length: 5,
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Text(controller.errorMsg.value),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: controller.queryAll,
-                  child: const Text('重试'),
+                TabBar(
+                  labelColor: Theme.of(context).colorScheme.primary,
+                  tabs: const [
+                    Tab(text: '概览'),
+                    Tab(text: '稿件'),
+                    Tab(text: '合集'),
+                    Tab(text: '数据'),
+                    Tab(text: '管理'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _overviewTab(),
+                      _archivesTab(),
+                      _seasonsTab(),
+                      _analyticsTab(),
+                      _manageTab(),
+                    ],
+                  ),
                 ),
               ],
             ),
           );
-        }
-        return DefaultTabController(
-          length: 5,
-          child: Column(
-            children: [
-              TabBar(
-                labelColor: Theme.of(context).colorScheme.primary,
-                tabs: const [
-                  Tab(text: '概览'),
-                  Tab(text: '稿件'),
-                  Tab(text: '合集'),
-                  Tab(text: '数据'),
-                  Tab(text: '管理'),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _overviewTab(),
-                    _archivesTab(),
-                    _seasonsTab(),
-                    _analyticsTab(),
-                    _manageTab(),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      }),
+        }),
+      ),
     );
   }
 
@@ -137,7 +141,10 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(total, style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        total,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       Text(
                         m.$1,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -147,9 +154,10 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
                       if (inc != null && inc != '—')
                         Text(
                           '较昨日 +$inc',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context).colorScheme.secondary,
-                          ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
                         ),
                     ],
                   ),
@@ -178,11 +186,14 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: rows.map((e) {
-            final inc = e is Map ? (e['total_inc'] as num?)?.toDouble() ?? 0 : 0.0;
+            final inc = e is Map
+                ? (e['total_inc'] as num?)?.toDouble() ?? 0
+                : 0.0;
             final h = max <= 0 ? 4.0 : 4.0 + 108 * inc / max;
             return Expanded(
               child: Tooltip(
-                message: '${e is Map ? e['date_key'] ?? '' : ''}：${_fmt(e is Map ? e['total_inc'] : null)}',
+                message:
+                    '${e is Map ? e['date_key'] ?? '' : ''}：${_fmt(e is Map ? e['total_inc'] : null)}',
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Container(
@@ -317,7 +328,9 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
   Widget _seasonRow(dynamic item) {
     final season = _map(item is Map ? item['season'] : null);
     final stat = _map(item is Map ? item['seasonStat'] : null);
-    final sections = _list(_map(item is Map ? item['sections'] : null)['sections']);
+    final sections = _list(
+      _map(item is Map ? item['sections'] : null)['sections'],
+    );
     final epCount = stat['vt'] ?? sections.length;
     final id = int.tryParse(
       '${season['id'] ?? season['season_id'] ?? ''}',
@@ -416,7 +429,10 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
       if (platform != null) _infoRow('主要播放端', platform),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
-    return _card(title: '观众分布', child: Column(children: rows));
+    return _card(
+      title: '观众分布',
+      child: Column(children: rows),
+    );
   }
 
   Widget _portrayalCard() {
@@ -439,7 +455,10 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
       if (peak != null) _infoRow('活跃高峰', '$peak:00'),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
-    return _card(title: '粉丝画像', child: Column(children: rows));
+    return _card(
+      title: '粉丝画像',
+      child: Column(children: rows),
+    );
   }
 
   Widget _ratingCard() {
@@ -522,7 +541,9 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     }
     return _card(
       title: '创作收益',
-      child: Column(children: entries.map((en) => _infoRow(en.key, en.value)).toList()),
+      child: Column(
+        children: entries.map((en) => _infoRow(en.key, en.value)).toList(),
+      ),
     );
   }
 
@@ -770,7 +791,12 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
     if (tag == null || tag.isEmpty) return;
     final tid = int.tryParse(tidRaw ?? '') ?? 122;
     await _runGuarded(
-      () => controller.uploadArchive(filePath: path, title: title, tid: tid, tag: tag),
+      () => controller.uploadArchive(
+        filePath: path,
+        title: title,
+        tid: tid,
+        tag: tag,
+      ),
       '视频《$title》',
     );
   }
