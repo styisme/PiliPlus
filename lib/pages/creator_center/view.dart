@@ -118,7 +118,7 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
         crossAxisCount: 2,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        childAspectRatio: 2.35,
+        childAspectRatio: 1.9,
         mainAxisSpacing: Style.cardSpace,
         crossAxisSpacing: Style.cardSpace,
         children: _metrics.map((m) {
@@ -233,7 +233,11 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
   Widget _archiveRow(dynamic item) {
     final arc = _map(item is Map ? item['Archive'] : null);
     final stat = _map(item is Map ? item['stat'] : null);
-    final cover = arc['cover']?.toString();
+    final bvid = arc['bvid']?.toString();
+    final cover =
+        arc['cover']?.toString() ??
+        arc['pic']?.toString() ??
+        controller.archiveCovers.value?[bvid];
     final status =
         arc['state_desc']?.toString().trim() ??
         (item is Map ? item['typename']?.toString() : null) ??
@@ -326,14 +330,23 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
   }
 
   Widget _seasonRow(dynamic item) {
+    final raw = _map(item);
     final season = _map(item is Map ? item['season'] : null);
     final stat = _map(item is Map ? item['seasonStat'] : null);
-    final sections = _list(
-      _map(item is Map ? item['sections'] : null)['sections'],
-    );
-    final epCount = stat['vt'] ?? sections.length;
+    final sectionsRaw = _map(item is Map ? item['sections'] : null);
+    final sections = _list(sectionsRaw['sections'] ?? sectionsRaw);
+    final epCount =
+        stat['vt'] ??
+        sections.fold<int>(
+          0,
+          (sum, e) => sum + ((_map(e)['episodes'] as num?)?.toInt() ?? 0),
+        );
+    final title =
+        season['title']?.toString() ?? raw['title']?.toString() ?? '未命名合集';
+    final desc = season['desc']?.toString() ?? raw['desc']?.toString() ?? '';
+    final cover = season['cover']?.toString() ?? raw['cover']?.toString();
     final id = int.tryParse(
-      '${season['id'] ?? season['season_id'] ?? ''}',
+      '${season['id'] ?? season['season_id'] ?? raw['season_id'] ?? ''}',
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
@@ -342,7 +355,7 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
         spacing: 12,
         children: [
           NetworkImgLayer(
-            src: season['cover']?.toString(),
+            src: cover,
             width: 120,
             height: 72,
           ),
@@ -351,7 +364,7 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  season['title']?.toString() ?? '未命名合集',
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleSmall,
@@ -364,11 +377,11 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
                     _statChip(Icons.play_arrow_rounded, stat['view']),
                   ],
                 ),
-                if ((season['desc']?.toString() ?? '').isNotEmpty)
+                if (desc.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      season['desc'].toString(),
+                      desc,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -710,16 +723,18 @@ class _CreatorCenterPageState extends State<CreatorCenterPage> {
       'other_app': '其他 App',
     };
     String? best;
+    String? bestKey;
     num bestValue = 0;
     m.forEach((key, value) {
       final n = value is num ? value : num.tryParse('$value') ?? 0;
       if (n > bestValue) {
-        best = key;
+        best = key.replaceFirst('plat_', '');
+        bestKey = key;
         bestValue = n;
       }
     });
     if (best == null || bestValue <= 0) return null;
-    return '${platforms[best] ?? best} ${_fmt(bestValue)}';
+    return '${platforms[best] ?? bestKey} ${_fmt(bestValue)}';
   }
 
   int? _peakHour(List<dynamic> activity) {

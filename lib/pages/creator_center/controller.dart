@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:PiliPlus/http/creator.dart';
+import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/services/account_service.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:flutter/scheduler.dart';
@@ -18,6 +19,7 @@ class CreatorCenterController extends GetxController {
   final trendList = Rxn<List<dynamic>>();
   final dist = Rxn<Map<String, dynamic>>();
   final archives = Rxn<Map<String, dynamic>>();
+  final archiveCovers = Rxn<Map<String, String>>();
   final seasons = Rxn<Map<String, dynamic>>();
   final portrayal = Rxn<Map<String, dynamic>>();
   final earnings = Rxn<Map<String, dynamic>>();
@@ -73,6 +75,7 @@ class CreatorCenterController extends GetxController {
       ),
       _loadMap(rating, CreatorHttp.getRating),
     ]);
+    await _enrichArchiveCovers();
     final allEmpty = [
       overview,
       trendList,
@@ -109,6 +112,34 @@ class CreatorCenterController extends GetxController {
     }
   }
 
+  /// 创作中心稿件列表不返回封面，补充读取公开视频详情里的 `pic`。
+  Future<void> _enrichArchiveCovers() async {
+    final audits = archives.value?['arc_audits'];
+    if (audits is! List || audits.isEmpty) return;
+
+    final entries = await Future.wait(
+      audits.map((item) async {
+        final arc = item is Map ? item['Archive'] : null;
+        if (arc is! Map) return null;
+        final bvid = arc['bvid']?.toString();
+        if (bvid == null || bvid.isEmpty) return null;
+        try {
+          final intro = await VideoHttp.videoIntro(bvid: bvid);
+          final pic = intro.dataOrNull?.pic;
+          if (pic == null || pic.isEmpty) return null;
+          return MapEntry(bvid, pic);
+        } catch (_) {
+          return null;
+        }
+      }),
+    );
+
+    archiveCovers.value = {
+      for (final entry in entries.whereType<MapEntry<String, String>>())
+        entry.key: entry.value,
+    };
+  }
+
   // ------------------------------------------------------------- 写操作
   // 写接口已接入，但只允许在界面二次确认后的单次窗口内调用；
   // CreatorHttp.writeConfirmed 默认 false，未确认时在本地拦截，不会发网络请求。
@@ -121,13 +152,16 @@ class CreatorCenterController extends GetxController {
         }),
       );
 
-  Future<void> refreshArchives() => _loadMap(
-        archives,
-        () => CreatorHttp.getMember('x2/creative/web/archives/sp', {
-          'pn': 1,
-          'ps': 20,
-        }),
-      );
+  Future<void> refreshArchives() async {
+    await _loadMap(
+      archives,
+      () => CreatorHttp.getMember('x2/creative/web/archives/sp', {
+        'pn': 1,
+        'ps': 20,
+      }),
+    );
+    await _enrichArchiveCovers();
+  }
 
   Future<bool> _runWrite(
     Future<dynamic> Function() action,
